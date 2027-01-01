@@ -75,9 +75,27 @@ init_db()
 
 @st.cache_resource
 def load_bundle():
-    bundle = joblib.load("momcare_model.pkl")
-    explainer = shap.TreeExplainer(bundle["model"])
+    from sklearn.ensemble import RandomForestClassifier
+    df = pd.read_csv("Maternal Health Risk Data Set.csv")
+    df.columns = [c.strip() for c in df.columns]
+    label_map = {"low risk": 0, "mid risk": 1, "high risk": 2}
+    df["RiskCode"] = df["RiskLevel"].str.lower().str.strip().map(label_map)
+    features = ["Age", "SystolicBP", "DiastolicBP", "BS", "BodyTemp", "HeartRate"]
+    rf_model = RandomForestClassifier(
+        n_estimators=200,
+        max_depth=10,
+        class_weight={0: 1.0, 1: 1.2, 2: 2.5},
+        random_state=42,
+    )
+    rf_model.fit(df[features], df["RiskCode"])
+    explainer = shap.TreeExplainer(rf_model)
+    bundle = {
+        "model": rf_model,
+        "features": features,
+        "high_risk_threshold": 0.35,
+    }
     return bundle, explainer
+
 
 bundle, explainer = load_bundle()
 model = bundle["model"]
